@@ -13,7 +13,7 @@ defmodule Tymeslot.Infrastructure.DeploymentSettings do
       VALUES (1, $1, $2, $3, CASE WHEN $4 THEN now() END)
       ON CONFLICT (id) DO NOTHING
       """, [legacy_secret("LEGACY_SESSION_KEY", 64),
-             legacy_secret("LEGACY_DATA_KEY", 48), legacy_origin(), claimed])
+             deployment_data_key(), legacy_origin(), claimed])
       %{rows: [[session, data, origin, claimed_at]]} =
         Repo.query!("SELECT session_key, data_key, public_origin, claimed_at FROM deployment_settings WHERE id = 1")
       code = if claimed or claimed_at, do: nil, else: Base.url_encode64(:crypto.strong_rand_bytes(24), padding: false)
@@ -25,7 +25,8 @@ defmodule Tymeslot.Infrastructure.DeploymentSettings do
     if code do
       IO.puts("Open /api/setup-owner to claim Tymeslot.\nTymeslot setup code: #{code}")
     end
-    IO.puts("TERMINUM_SETTINGS #{session} #{data} #{origin || "-"} #{if code, do: "true", else: "false"}")
+    active_data_key = if keyring_configured?() or data == "", do: "-", else: data
+    IO.puts("TERMINUM_SETTINGS #{session} #{active_data_key} #{origin || "-"} #{if code, do: "true", else: "false"}")
   end
 
   def claim(code, email, password, origin) do
@@ -95,6 +96,12 @@ defmodule Tymeslot.Infrastructure.DeploymentSettings do
   defp lock, do: Repo.query!("SELECT pg_advisory_xact_lock(47050002)")
   defp digest(code), do: :crypto.hash(:sha256, code)
   defp secret(size), do: Base.encode64(:crypto.strong_rand_bytes(size))
+  defp deployment_data_key do
+    if keyring_configured?(), do: System.get_env("LEGACY_DATA_KEY", ""), else: legacy_secret("LEGACY_DATA_KEY", 48)
+  end
+
+  defp keyring_configured?, do: String.trim(System.get_env("DATA_ENCRYPTION_KEYS", "")) != ""
+
   defp legacy_secret(key, size) do
     case System.get_env(key) do
       value when is_binary(value) and value != "" -> value
