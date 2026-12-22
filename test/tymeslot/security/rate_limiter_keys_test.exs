@@ -26,6 +26,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     custom_sender_test: {42, ["custom_sender_test:user:42"]},
     identity_confirmation:
       {42, ["identity_confirmation:user:42:15m", "identity_confirmation:user:42:1d"]},
+    owner_setup: {@ip, ["owner_setup:203.0.113.9"]},
     signup_ip:
       {@ip, ["signup:ip:203.0.113.9:10m", "signup:ip:203.0.113.9:1h", "signup:ip:203.0.113.9:1d"]},
     signup_email:

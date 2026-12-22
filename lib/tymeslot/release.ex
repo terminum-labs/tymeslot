@@ -18,6 +18,7 @@ defmodule Tymeslot.Release do
   alias Tymeslot.AppSettings.AppSettingsSchema
   alias Tymeslot.Auth.AccountDeletion
   alias Tymeslot.Auth.{AdminRoles, AdminUserQueries, UserQueries, UserSchema}
+  alias Tymeslot.Infrastructure.DeploymentSettings
   alias Tymeslot.EmailSending
   alias Tymeslot.Infrastructure.{FinchPool, ProxyVerifier}
   alias Tymeslot.Integrations.Stripe
@@ -53,6 +54,8 @@ defmodule Tymeslot.Release do
 
     :ok
   end
+
+  def initialize_terminum, do: with_repo(&DeploymentSettings.initialize/0)
 
   @doc """
   Promotes the user with the given email to admin.

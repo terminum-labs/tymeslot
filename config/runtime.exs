@@ -299,6 +299,13 @@ if config_env() == :prod do
     end
 
   # Listen IP configuration
+  deployed_origin = System.get_env("TYMESLOT_PUBLIC_ORIGIN")
+  {host, url_port, url_scheme, check_origin_config} =
+    case Tymeslot.Infrastructure.DeploymentSettings.parse_origin(deployed_origin) do
+      {:ok, uri} -> {uri.host, uri.port, uri.scheme, [URI.to_string(uri)]}
+      :error -> {host, url_port, url_scheme, check_origin_config}
+    end
+
   # Default to :: (IPv6 any address, which also accepts IPv4 on dual-stack systems)
   # Override with LISTEN_IP environment variable for specific use cases:
   #   - IPv4-only environments: LISTEN_IP=0.0.0.0
@@ -388,7 +395,7 @@ if config_env() == :prod do
     pruner: [max_age: {7, :days}],
     # The crontab itself is `:oban_crontab` in config.exs, shared with dev;
     # `Tymeslot.Application.ObanCron.extend/1` fills it in at startup.
-    cron: []
+    cron: if(System.get_env("TARGET_TERMINUM") == "true", do: false, else: [])
 
   # Disable the Zoom update scope where the Marketplace app behind this
   # deployment is not configured for `meeting:update:meeting`. Requesting it

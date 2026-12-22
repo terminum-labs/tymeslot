@@ -338,6 +338,7 @@ defmodule TymeslotWeb.Endpoint do
     length: 5_000_000
 
   plug Plug.MethodOverride
+  plug TymeslotWeb.Plugs.OwnerSetup
   plug Plug.Head
   plug TymeslotWeb.Plugs.SessionPlug, @session_options
 

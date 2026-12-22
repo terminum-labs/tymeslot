@@ -74,7 +74,7 @@ RUN mix release tymeslot
 # which the entrypoint uses to wait for the external database.
 # The same dated Debian snapshot as the builder, so the bundled ERTS finds the
 # library series it was linked against. Move both dates together.
-FROM debian:trixie-20261218-slim AS release-slim
+FROM debian:trixie-20261218-slim AS runtime
 
 # libsctp1: from OTP 29 the VM looks for it at every start and, when it is
 # missing, prints a warning to stdout, including from `bin/tymeslot eval`.
@@ -131,6 +131,17 @@ ENV ERL_CRASH_DUMP=/app/data/erl_crash.dump
 
 EXPOSE 4000
 
+FROM runtime AS terminum
+RUN chown root:root /app/data/uploads && chmod 0555 /app/data/uploads
+COPY --chown=app:app scripts/start-terminum.sh /app/start-terminum.sh
+ENV PORT=8080 TARGET_TERMINUM=true REGISTRATION_ENABLED=false \
+    DATABASE_POOL_SIZE=10 RELEASE_MODE=interactive \
+    ELIXIR_ERL_OPTIONS="+S 1:1 +SDcpu 1 +SDio 1 +A 1"
+USER app
+EXPOSE 8080
+CMD ["sh", "/app/start-terminum.sh"]
+
+FROM runtime AS release-slim
 VOLUME ["/app/data"]
 
 # The entrypoint runs as root to set up /app/data, then drops to the app user

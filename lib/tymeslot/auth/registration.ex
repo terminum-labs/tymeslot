@@ -204,8 +204,11 @@ defmodule Tymeslot.Auth.Registration do
     {"password", :password}
   ]
 
+  @doc false
+  def validate_credentials(params), do: InputProcessor.validate_form(params, @signup_field_spec)
+
   defp validate_input(params) do
-    with {:ok, validated_params} <- InputProcessor.validate_form(params, @signup_field_spec),
+    with {:ok, validated_params} <- validate_credentials(params),
          :ok <- check_permanent_email(validated_params["email"]) do
       validate_terms(params, validated_params)
     else
