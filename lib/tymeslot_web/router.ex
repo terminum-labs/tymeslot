@@ -392,6 +392,9 @@ defmodule TymeslotWeb.Router do
       TymeslotWeb.Plugs.RequireAdmin
     ]
 
+    get "/deployment", DeploymentController, :show
+    post "/deployment", DeploymentController, :update
+
     live_session :admin,
       session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
       on_mount: [

@@ -299,6 +299,13 @@ if config_env() == :prod do
     end
 
   # Listen IP configuration
+  deployed_origin = System.get_env("TYMESLOT_PUBLIC_ORIGIN")
+  {host, url_port, url_scheme, check_origin_config} =
+    case Tymeslot.Infrastructure.DeploymentSettings.parse_origin(deployed_origin) do
+      {:ok, uri} -> {uri.host, uri.port, uri.scheme, [deployed_origin]}
+      :error -> {host, url_port, url_scheme, check_origin_config}
+    end
+
   # Default to :: (IPv6 any address, which also accepts IPv4 on dual-stack systems)
   # Override with LISTEN_IP environment variable for specific use cases:
   #   - IPv4-only environments: LISTEN_IP=0.0.0.0
