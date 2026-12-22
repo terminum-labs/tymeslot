@@ -48,6 +48,13 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Accounts do
       operation: "identity confirmation",
       action: dgettext_noop("errors", "password confirmations")
     ],
+    owner_setup: [
+      prefix: "owner_setup",
+      scope: :source,
+      limit: 5,
+      window_ms: @minute,
+      operation: "owner setup"
+    ],
     signup_ip: [
       prefix: "signup:ip",
       scope: :source,

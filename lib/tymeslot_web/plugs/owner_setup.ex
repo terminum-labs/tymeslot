@@ -2,7 +2,7 @@ defmodule TymeslotWeb.Plugs.OwnerSetup do
   @moduledoc false
   import Plug.Conn
   alias Tymeslot.Infrastructure.DeploymentSettings
-  alias Tymeslot.Security.RateLimit
+  alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
 
   def init(opts), do: opts
@@ -34,14 +34,12 @@ defmodule TymeslotWeb.Plugs.OwnerSetup do
   end
 
   defp rate_limited_claim(conn) do
-    case RateLimit.hit("owner_setup:#{ClientIP.get(conn)}", :timer.minutes(1), 5) do
-      {:allow, _count} ->
+    case RateLimiter.check(:owner_setup, ClientIP.get(conn)) do
+      :ok ->
         claim(conn)
 
-      {:deny, wait_ms} ->
-        conn
-        |> put_resp_header("retry-after", Integer.to_string(max(1, div(wait_ms + 999, 1000))))
-        |> respond(429, "Too many owner setup attempts")
+      {:error, :rate_limited, message} ->
+        respond(conn, 429, message)
     end
   end
 
