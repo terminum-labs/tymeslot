@@ -105,7 +105,12 @@ defmodule Tymeslot.Infrastructure.DeploymentSettings do
     if keyring_configured?(), do: System.get_env("LEGACY_DATA_KEY", ""), else: legacy_secret("LEGACY_DATA_KEY", 48)
   end
 
-  defp keyring_configured?, do: String.trim(System.get_env("DATA_ENCRYPTION_KEYS", "")) != ""
+  defp keyring_configured? do
+    "DATA_ENCRYPTION_KEYS"
+    |> System.get_env("")
+    |> String.split(",")
+    |> Enum.any?(&(String.trim(&1) != ""))
+  end
 
   defp legacy_secret(key, size) do
     case System.get_env(key) do
