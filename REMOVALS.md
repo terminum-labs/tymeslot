@@ -6,3 +6,4 @@ This recipe adapts [upstream Tymeslot](https://github.com/Tymeslot/tymeslot) v1.
 - Avatar, logo and theme-file storage writes are blocked, rather than accepting an upload that disappears on replacement.
 - Oban's periodic cron is disabled, not replaced by a worker. Jobs can only progress while a container is running and has CPU. Don't rely on timed reminders, scheduled cleanup, token refresh, integration recovery or deadline-triggered reconciliation at zero instances.
 - With no email provider, messages are discarded, including invites, password recovery, email verification and booking messages. Add a provider when these matter; adding a provider alone does not restore timely scheduled jobs.
+- Deleted the standalone Outlook token-refresh script: it was not shipped or invoked by the release. The normal Outlook integration remains.
