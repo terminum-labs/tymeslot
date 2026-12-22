@@ -29,6 +29,17 @@ defmodule Tymeslot.Infrastructure.DatabaseConfigTest do
       refute Keyword.has_key?(config, :ssl)
     end
 
+    test "keeps the socket port from the Terminum URL" do
+      config =
+        DatabaseConfig.build("docker", %{
+          "TARGET_TERMINUM" => "true",
+          "DATABASE_URL" => "postgresql://app:local-test@/bookings?host=/cloudsql/local:test:pg&port=6432"
+        })
+
+      assert config[:socket_dir] == "/cloudsql/local:test:pg"
+      assert config[:url] == "postgresql://app:local-test@localhost:6432/bookings"
+    end
+
     test "reads the discrete external-database variables" do
       config =
         DatabaseConfig.build("docker", %{

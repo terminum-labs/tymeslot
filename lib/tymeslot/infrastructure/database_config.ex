@@ -70,10 +70,13 @@ defmodule Tymeslot.Infrastructure.DatabaseConfig do
 
   defp url_opts(url, %{"TARGET_TERMINUM" => "true"}) do
     uri = URI.parse(url)
-    socket = URI.decode_query(uri.query || "")["host"]
+    query = URI.decode_query(uri.query || "")
+    socket = query["host"]
 
     if uri.host in [nil, ""] and is_binary(socket) and String.starts_with?(socket, "/cloudsql/") do
-      [url: URI.to_string(%{uri | host: "localhost", authority: nil, query: nil}), socket_dir: socket]
+      port = parse_int!(query, "port", uri.port, 1, 65_535)
+      [url: URI.to_string(%{uri | host: "localhost", authority: nil, query: nil, port: port}),
+       socket_dir: socket]
     else
       [url: url]
     end
