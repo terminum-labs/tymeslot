@@ -2,13 +2,15 @@ defmodule TymeslotWeb.Plugs.OwnerSetup do
   @moduledoc false
   import Plug.Conn
   alias Tymeslot.Infrastructure.DeploymentSettings
+  alias Tymeslot.Security.RateLimit
+  alias TymeslotWeb.Helpers.ClientIP
 
   def init(opts), do: opts
 
   def call(conn, _opts) do
     case {System.get_env("TYMESLOT_SETUP_PENDING"), conn.request_path, conn.method} do
       {"true", "/api/setup-owner", "GET"} -> show(conn)
-      {"true", "/api/setup-owner", "POST"} -> claim(conn)
+      {"true", "/api/setup-owner", "POST"} -> rate_limited_claim(conn)
       {_, "/api/setup-owner", _} -> respond(conn, 404, "Not found")
       {"true", path, _} when path != "/healthcheck" -> redirect(conn, "/api/setup-owner")
       _ -> conn
@@ -29,6 +31,18 @@ defmodule TymeslotWeb.Plugs.OwnerSetup do
       <button>Claim owner account</button>
     </form></html>
     """)
+  end
+
+  defp rate_limited_claim(conn) do
+    case RateLimit.hit("owner_setup:#{ClientIP.get(conn)}", :timer.minutes(1), 5) do
+      {:allow, _count} ->
+        claim(conn)
+
+      {:deny, wait_ms} ->
+        conn
+        |> put_resp_header("retry-after", Integer.to_string(max(1, div(wait_ms + 999, 1000))))
+        |> respond(429, "Too many owner setup attempts")
+    end
   end
 
   defp claim(conn) do

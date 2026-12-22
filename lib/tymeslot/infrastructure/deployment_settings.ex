@@ -30,6 +30,17 @@ defmodule Tymeslot.Infrastructure.DeploymentSettings do
 
   def claim(code, email, password, origin) do
     hash = digest(code)
+
+    case Repo.query!("""
+         SELECT 1 FROM deployment_settings
+         WHERE id = 1 AND claimed_at IS NULL AND setup_code_hash = $1 AND expires_at > now()
+         """, [hash]) do
+      %{num_rows: 1} -> claim_verified(hash, email, password, origin)
+      _invalid -> {:error, :invalid}
+    end
+  end
+
+  defp claim_verified(hash, email, password, origin) do
     Repo.transaction(fn ->
       lock()
       %{num_rows: count} = Repo.query!("""
