@@ -1,7 +1,7 @@
 defmodule Tymeslot.Infrastructure.DeploymentSettings do
   @moduledoc false
   alias Tymeslot.AppSettings.AppSettingsQueries
-  alias Tymeslot.Auth.{AdminBootstrap, UserQueries, UserSchema, UserTokenQueries}
+  alias Tymeslot.Auth.{AdminBootstrap, Registration, UserQueries, UserSchema, UserTokenQueries}
   alias Tymeslot.Repo
 
   def initialize do
@@ -35,7 +35,11 @@ defmodule Tymeslot.Infrastructure.DeploymentSettings do
          SELECT 1 FROM deployment_settings
          WHERE id = 1 AND claimed_at IS NULL AND setup_code_hash = $1 AND expires_at > now()
          """, [hash]) do
-      %{num_rows: 1} -> claim_verified(hash, email, password, origin)
+      %{num_rows: 1} ->
+        with {:ok, %{"email" => email, "password" => password}} <-
+               Registration.validate_credentials(%{"email" => email, "password" => password}) do
+          claim_verified(hash, email, password, origin)
+        end
       _invalid -> {:error, :invalid}
     end
   end
