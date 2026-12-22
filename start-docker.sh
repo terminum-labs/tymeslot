@@ -431,27 +431,18 @@ else
     RETRY_COUNT=0
     MAX_RETRIES=30
 
-    # pg_isready needs no credentials to probe reachability, and passing the
-    # full URL via -d would leave it — password included — visible in the
-    # container's process list for every poll. Probe with host and port only.
+    # Pass the full DATABASE_URL to pg_isready so libpq handles every valid
+    # connection URI, including unix-socket URLs such as
+    # postgresql://user:pass@/db?host=/cloudsql/... where no TCP host is set.
     if [ -n "${DATABASE_URL:-}" ]; then
-        # Strip the scheme, any user:password@, then the path and query; keep
-        # host[:port]. The bracket rule unwraps an IPv6 literal like [::1].
-        PG_PROBE_HOSTPORT=$(printf '%s' "$DATABASE_URL" |
-            sed -E 's#^[^:]+://##; s#^[^@/]*@##; s#[/?].*$##')
-        PG_PROBE_HOST=$(printf '%s' "$PG_PROBE_HOSTPORT" |
-            sed -E 's#:[0-9]*$##; s#^\[([^]]*)\]$#\1#')
-        PG_PROBE_PORT=$(printf '%s' "$PG_PROBE_HOSTPORT" |
-            sed -nE 's#.*:([0-9]+)$#\1#p')
-        PG_ISREADY_ARGS="-h $PG_PROBE_HOST -p ${PG_PROBE_PORT:-5432}"
-        PG_TARGET="$PG_PROBE_HOST:${PG_PROBE_PORT:-5432}"
+        PG_ISREADY_ARGS=(-d "$DATABASE_URL")
+        PG_TARGET=$(printf '%s' "$DATABASE_URL" | sed -E 's#://[^@/]+@#://***:***@#')
     else
-        PG_ISREADY_ARGS="-h $DATABASE_HOST -p $DATABASE_PORT"
+        PG_ISREADY_ARGS=(-h "$DATABASE_HOST" -p "$DATABASE_PORT")
         PG_TARGET="$DATABASE_HOST:$DATABASE_PORT"
     fi
 
-    # shellcheck disable=SC2086 # deliberate word splitting of the arg string
-    until pg_isready $PG_ISREADY_ARGS > /dev/null 2>&1; do
+    until pg_isready "${PG_ISREADY_ARGS[@]}" > /dev/null 2>&1; do
         RETRY_COUNT=$((RETRY_COUNT + 1))
         if [ $RETRY_COUNT -ge $MAX_RETRIES ]; then
             echo "✗ ERROR: External database ($PG_TARGET) failed to respond after ${MAX_RETRIES} seconds!"

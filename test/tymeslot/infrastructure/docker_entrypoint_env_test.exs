@@ -211,6 +211,86 @@ defmodule Tymeslot.Infrastructure.DockerEntrypointEnvTest do
     end
   end
 
+  describe "external database readiness wait" do
+    test "passes a unix-socket DATABASE_URL in full to pg_isready", %{tmp_dir: tmp_dir} do
+      url = "postgresql://app:secret@/tymeslot?host=/cloudsql/proj:us-central1:inst"
+
+      {0, calls, output} = wait_for_external_db(tmp_dir, [{"DATABASE_URL", url}])
+
+      assert calls == [["-d", url]]
+      assert output =~ "External database is ready"
+    end
+
+    test "passes discrete host and port when DATABASE_URL is unset", %{tmp_dir: tmp_dir} do
+      env = [{"DATABASE_HOST", "db.internal"}, {"DATABASE_PORT", "6432"}]
+
+      {0, calls, _output} = wait_for_external_db(tmp_dir, env)
+
+      assert calls == [["-h", "db.internal", "-p", "6432"]]
+    end
+
+    test "keeps the 30-second retry timeout and redacts credentials on failure",
+         %{tmp_dir: tmp_dir} do
+      url = "postgresql://app:secret@/tymeslot?host=/cloudsql/proj:us-central1:inst"
+
+      {1, calls, output} =
+        wait_for_external_db(tmp_dir, [{"DATABASE_URL", url}], fail_attempts: 30)
+
+      assert calls == List.duplicate(["-d", url], 30)
+      assert output =~ "failed to respond after 30 seconds!"
+      assert output =~ "postgresql://***:***@/tymeslot?host=/cloudsql/proj:us-central1:inst"
+      refute output =~ "secret"
+    end
+  end
+
+  # Runs the script's section 4/5 external-database wait with `pg_isready` and
+  # `sleep` stubbed out. Returns the exit status, the argv list passed to each
+  # `pg_isready` call, and what the script printed.
+  defp wait_for_external_db(tmp_dir, env, opts \\ []) do
+    args_log = Path.join(tmp_dir, "pg_isready_args.log")
+    count_file = Path.join(tmp_dir, "pg_isready_count")
+    harness = Path.join(tmp_dir, "wait_harness.sh")
+    fail_attempts = Keyword.get(opts, :fail_attempts, 0)
+
+    File.write!(harness, """
+    set -eu
+    pg_isready() {
+      local count=0
+      if [ -f "$COUNT_FILE" ]; then count=$(cat "$COUNT_FILE"); fi
+      count=$((count + 1))
+      printf '%s' "$count" >"$COUNT_FILE"
+      printf '%s\\0' "$@" >>"$ARGS_LOG"
+      printf '\\n' >>"$ARGS_LOG"
+      [ "$count" -gt "$FAIL_ATTEMPTS" ]
+    }
+    sleep() { :; }
+    USING_EXTERNAL_DB=true
+    DATABASE_HOST=${DATABASE_HOST:-localhost}
+    DATABASE_PORT=${DATABASE_PORT:-5432}
+    #{"#" <> section(File.read!(@script), "SECTION 4:", "SECTION 6:")}
+    """)
+
+    run_env =
+      [
+        {"ARGS_LOG", args_log},
+        {"COUNT_FILE", count_file},
+        {"FAIL_ATTEMPTS", Integer.to_string(fail_attempts)},
+        {"DATABASE_URL", nil},
+        {"DATABASE_HOST", nil},
+        {"DATABASE_PORT", nil}
+      ] ++ env
+
+    {output, status} = System.cmd("/bin/bash", [harness], env: run_env)
+
+    calls =
+      args_log
+      |> File.read!()
+      |> :binary.split(<<0, 10>>, [:global, :trim])
+      |> Enum.map(&:binary.split(&1, <<0>>, [:global]))
+
+    {status, calls, output}
+  end
+
   # Runs the script's section 3B over a pg_hba.conf with the given contents in
   # a PGDATA under tmp_dir, with chown stubbed out (the test runs as neither
   # root nor postgres). Returns the file afterwards and what the script printed.
