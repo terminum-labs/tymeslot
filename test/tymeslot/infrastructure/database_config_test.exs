@@ -5,6 +5,17 @@ defmodule Tymeslot.Infrastructure.DatabaseConfigTest do
   alias Tymeslot.Infrastructure.DatabaseConfig
 
   describe "build/2 for docker" do
+    test "routes the Terminum empty-host URL through the PostgreSQL socket" do
+      config =
+        DatabaseConfig.build("docker", %{
+          "TARGET_TERMINUM" => "true",
+          "DATABASE_URL" => "postgresql://app:local-test@/bookings?host=/cloudsql/local:test:pg"
+        })
+
+      assert config[:socket_dir] == "/cloudsql/local:test:pg"
+      assert config[:url] == "postgresql://app:local-test@localhost/bookings"
+    end
+
     test "falls back to embedded-database defaults" do
       config = DatabaseConfig.build("docker", %{"POSTGRES_PASSWORD" => "secret"})
 

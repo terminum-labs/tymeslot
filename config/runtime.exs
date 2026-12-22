@@ -388,7 +388,7 @@ if config_env() == :prod do
     pruner: [max_age: {7, :days}],
     # The crontab itself is `:oban_crontab` in config.exs, shared with dev;
     # `Tymeslot.Application.ObanCron.extend/1` fills it in at startup.
-    cron: []
+    cron: if(System.get_env("TARGET_TERMINUM") == "true", do: false, else: [])
 
   # Disable the Zoom update scope where the Marketplace app behind this
   # deployment is not configured for `meeting:update:meeting`. Requesting it

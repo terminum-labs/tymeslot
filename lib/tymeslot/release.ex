@@ -18,6 +18,7 @@ defmodule Tymeslot.Release do
   alias Tymeslot.AppSettings.AppSettingsSchema
   alias Tymeslot.Auth.AccountDeletion
   alias Tymeslot.Auth.{AdminRoles, AdminUserQueries, UserQueries, UserSchema}
+  alias Tymeslot.Auth.{AdminBootstrap, UserTokenQueries}
   alias Tymeslot.EmailSending
   alias Tymeslot.Infrastructure.{FinchPool, ProxyVerifier}
   alias Tymeslot.Integrations.Stripe
@@ -50,6 +51,45 @@ defmodule Tymeslot.Release do
       {:ok, _migrated, _apps} =
         Migrator.with_repo(repo, &Migrator.run(&1, :up, run_opts))
     end
+
+    :ok
+  end
+
+  def provision_terminum_owner do
+    email = "owner@example.com"
+    password = System.fetch_env!("TYMESLOT_OWNER_PASSWORD")
+
+    unless byte_size(password) in 32..72 do
+      raise "The generated owner password must be 32 to 72 bytes"
+    end
+
+    with_repo(fn ->
+      {:ok, :ok} =
+        Repo.transaction(fn ->
+          Repo.query!("SELECT pg_advisory_xact_lock(47050002)")
+
+          case UserQueries.get_user_by_email(email) do
+            {:ok, %{is_admin: true, verified_at: verified}} when not is_nil(verified) ->
+              :ok
+
+            {:error, :not_found} ->
+              if Repo.exists?(UserSchema), do: Repo.rollback(:fresh_database_required)
+
+              attrs = %{email: email, password: password, password_confirmation: password}
+              with {:ok, user} <- UserQueries.create_user(attrs),
+                   {:ok, %{is_admin: true} = admin} <-
+                     AdminBootstrap.maybe_promote_first_user(user),
+                   {:ok, _verified} <- UserTokenQueries.consume_verification_token(admin) do
+                :ok
+              else
+                _ -> Repo.rollback(:owner_provisioning_failed)
+              end
+
+            _ ->
+              Repo.rollback(:invalid_owner)
+          end
+        end)
+    end)
 
     :ok
   end

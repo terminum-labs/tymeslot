@@ -63,11 +63,23 @@ defmodule Tymeslot.Infrastructure.DatabaseConfig do
       username: Map.get(env, "POSTGRES_USER", "tymeslot"),
       password: password!(env, url),
       pool_size: parse_int!(env, "DATABASE_POOL_SIZE", @default_pool_size, 1)
-    ] ++ url_opts(url) ++ ssl_opts(env, url) ++ tuning_opts()
+    ] ++ url_opts(url, env) ++ ssl_opts(env, url) ++ tuning_opts()
   end
 
-  defp url_opts(nil), do: []
-  defp url_opts(url), do: [url: url]
+  defp url_opts(nil, _env), do: []
+
+  defp url_opts(url, %{"TARGET_TERMINUM" => "true"}) do
+    uri = URI.parse(url)
+    socket = URI.decode_query(uri.query || "")["host"]
+
+    if uri.host in [nil, ""] and is_binary(socket) and String.starts_with?(socket, "/cloudsql/") do
+      [url: URI.to_string(%{uri | host: "localhost", authority: nil, query: nil}), socket_dir: socket]
+    else
+      [url: url]
+    end
+  end
+
+  defp url_opts(url, _env), do: [url: url]
 
   # Postgrex treats `ssl: true` as "secure defaults" (peer verification plus
   # hostname checking) and merges a keyword list on top of those same defaults,
