@@ -46,7 +46,7 @@ defmodule TymeslotWeb.Plugs.OwnerSetup do
   defp claim(conn) do
     with [origin] <- get_req_header(conn, "origin"),
          {:ok, uri} <- DeploymentSettings.parse_origin(origin),
-         true <- uri.scheme == "https" or uri.host in ["localhost", "127.0.0.1"],
+         true <- uri.scheme == "https" or uri.host in ["localhost", "127.0.0.1", "::1"],
          canonical = URI.to_string(uri),
          ["application/x-www-form-urlencoded" <> _] <- get_req_header(conn, "content-type"),
          site when site in [[], ["same-origin"]] <- get_req_header(conn, "sec-fetch-site"),
