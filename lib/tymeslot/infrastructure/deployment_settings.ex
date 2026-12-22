@@ -69,7 +69,12 @@ defmodule Tymeslot.Infrastructure.DeploymentSettings do
     case URI.new(value) do
       {:ok, %URI{scheme: scheme, host: host, port: port, path: nil, userinfo: nil, query: nil, fragment: nil} = uri}
       when scheme in ["http", "https"] and is_binary(host) and host != "" and port in 1..65535 ->
-        if URI.to_string(uri) == value, do: {:ok, uri}, else: :error
+        canonical = URI.to_string(uri)
+
+        if value == canonical or
+             (port == URI.default_port(scheme) and value == canonical <> ":#{port}"),
+           do: {:ok, uri},
+           else: :error
       _invalid -> :error
     end
   end

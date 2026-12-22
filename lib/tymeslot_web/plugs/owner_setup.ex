@@ -49,14 +49,15 @@ defmodule TymeslotWeb.Plugs.OwnerSetup do
     with [origin] <- get_req_header(conn, "origin"),
          {:ok, uri} <- DeploymentSettings.parse_origin(origin),
          true <- uri.scheme == "https" or uri.host in ["localhost", "127.0.0.1"],
+         canonical = URI.to_string(uri),
          ["application/x-www-form-urlencoded" <> _] <- get_req_header(conn, "content-type"),
          site when site in [[], ["same-origin"]] <- get_req_header(conn, "sec-fetch-site"),
          %{"code" => code, "email" => email, "password" => password} <- conn.body_params,
          true <- is_binary(code) and Regex.match?(~r/\A[A-Za-z0-9_-]{32}\z/, code),
          true <- is_binary(email) and byte_size(email) <= 254,
          true <- is_binary(password) and byte_size(password) in 12..72,
-         {:ok, :ok} <- DeploymentSettings.claim(code, email, password, origin) do
-      DeploymentSettings.apply_origin(origin, uri)
+         {:ok, :ok} <- DeploymentSettings.claim(code, email, password, canonical) do
+      DeploymentSettings.apply_origin(canonical, uri)
       System.delete_env("TYMESLOT_SETUP_PENDING")
       redirect(conn, "/auth/login")
     else

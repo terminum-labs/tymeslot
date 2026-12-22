@@ -302,7 +302,7 @@ if config_env() == :prod do
   deployed_origin = System.get_env("TYMESLOT_PUBLIC_ORIGIN")
   {host, url_port, url_scheme, check_origin_config} =
     case Tymeslot.Infrastructure.DeploymentSettings.parse_origin(deployed_origin) do
-      {:ok, uri} -> {uri.host, uri.port, uri.scheme, [deployed_origin]}
+      {:ok, uri} -> {uri.host, uri.port, uri.scheme, [URI.to_string(uri)]}
       :error -> {host, url_port, url_scheme, check_origin_config}
     end
 

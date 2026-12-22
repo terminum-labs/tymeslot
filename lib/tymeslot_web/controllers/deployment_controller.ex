@@ -25,8 +25,8 @@ defmodule TymeslotWeb.DeploymentController do
 
   def update(conn, %{"origin" => origin}) do
     with "true" <- System.get_env("TARGET_TERMINUM"),
-         {:ok, _uri} <- DeploymentSettings.parse_origin(origin) do
-      DeploymentSettings.update_origin(origin)
+         {:ok, uri} <- DeploymentSettings.parse_origin(origin) do
+      DeploymentSettings.update_origin(URI.to_string(uri))
       text(conn, "Saved. Restart Tymeslot to apply the public origin.")
     else
       _ -> send_resp(conn, 400, "Invalid public origin")
